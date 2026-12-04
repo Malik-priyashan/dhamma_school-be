@@ -6,6 +6,11 @@ datasource db {
   provider = "postgresql"
 }
 
+model StudentFormNavigation {
+  form    String  @id
+  enabled Boolean
+}
+
 model Student {
   id String @id @default(uuid())
   fullNameWithSurname    String
@@ -50,9 +55,24 @@ model Student {
   siblings StudentSibling[]
   payments RegistrationPayment[]
   marks    Marks[]
+  uploads  Upload[]
   contactUs ContactUs[]
 
   @@index([userId])
+}
+
+model Upload {
+  id                String   @id @default(uuid())
+  studentId         String
+  student           Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title             String   @db.VarChar(120)
+  mimeType          String
+  cloudinaryAssetId String   @unique
+  cloudinaryUrl     String
+  createdAt         DateTime @default(now())
+
+  @@index([studentId, createdAt])
+  @@map("uploads")
 }
 
 model AnnouncingForm {

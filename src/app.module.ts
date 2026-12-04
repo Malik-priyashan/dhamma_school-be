@@ -14,6 +14,8 @@ import { RegistrationPaymentModule } from './registration-payment/registration-p
 import { MarksModule } from './marks/marks.module';
 import { ContactUsModule } from './contactus/contactus.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { StudentFormNavigationModule } from './student-form-navigation/student-form-navigation.module';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     MarksModule,
     ContactUsModule,
     NotificationsModule,
+    StudentFormNavigationModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
