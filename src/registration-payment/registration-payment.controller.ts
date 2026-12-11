@@ -1,4 +1,14 @@
-import { Controller, Post, Body, Get, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { RegistrationPaymentService } from './registration-payment.service';
 import { CreateRegistrationPaymentDto } from './dto/create-registration-payment.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -25,5 +35,20 @@ export class RegistrationPaymentController {
   @Get()
   getPaymentAmount() {
     return this.registrationPaymentService.getLatestPaymentAmount();
+  }
+
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('history')
+  listPayments() {
+    return this.registrationPaymentService.listPayments();
+  }
+
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Delete(':id')
+  @HttpCode(204)
+  async deletePayment(@Param('id', new ParseUUIDPipe()) id: string) {
+    await this.registrationPaymentService.deletePayment(id);
   }
 }

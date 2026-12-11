@@ -4,14 +4,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma } from '@prisma/client';
+import { Prisma, StudentRequestStatus } from '@prisma/client';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 import { normalizeFormTextFields } from '../common/text-normalizer';
+import { RegistrationPaymentService } from '../registration-payment/registration-payment.service';
 
 @Injectable()
 export class StudentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registrationPayments: RegistrationPaymentService,
+  ) {}
 
   async create(data: CreateStudentDto) {
     if (!data) {
@@ -201,7 +205,27 @@ export class StudentService {
       throw new NotFoundException('Student not found');
     }
 
-    return student;
+    if (student.registrationPayment != null || (!student.userId && !student.dob)) {
+      return student;
+    }
+
+    // Approval copies these fields, and older students have no direct request ID.
+    const requests = await this.prisma.studentRequest.findMany({
+      where: {
+        status: StudentRequestStatus.ACCEPTED,
+        createdAt: { lte: student.createdAt },
+        userId: student.userId,
+        fullNameWithSurname: student.fullNameWithSurname,
+        dob: student.dob,
+      },
+      select: { createdAt: true },
+      take: 2,
+    });
+
+    if (requests.length !== 1) return student;
+
+    const [fee] = await this.registrationPayments.listPayments(requests[0].createdAt);
+    return fee ? { ...student, registrationPaymentAtSubmission: fee.amount } : student;
   }
 
   async update(id: string, data: UpdateStudentDto) {

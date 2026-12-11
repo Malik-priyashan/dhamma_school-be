@@ -7,5 +7,6 @@ import { PrismaModule } from '../prisma/prisma.module';
   imports: [PrismaModule],
   providers: [RegistrationPaymentService],
   controllers: [RegistrationPaymentController],
+  exports: [RegistrationPaymentService],
 })
 export class RegistrationPaymentModule {}
