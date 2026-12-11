@@ -7,6 +7,7 @@ import {
   ValidateNested,
   IsEnum,
   IsIn,
+  IsUUID,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
@@ -154,6 +155,10 @@ export class CreateStudentRequestDto {
   @IsOptional()
   @IsNumber()
   registrationPayment?: number;
+
+  @IsOptional()
+  @IsUUID()
+  registrationPaymentId?: string;
 
   @IsOptional()
   @IsString()

@@ -20,12 +20,16 @@ import { CreateStudentRequestDto } from './dto/create-student-request.dto';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RegistrationPaymentService } from '../registration-payment/registration-payment.service';
 
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('STUDENT', 'ADMIN')
 @Controller('student-request')
 export class StudentRequestController {
-  constructor(private readonly studentService: StudentRequestService) {}
+  constructor(
+    private readonly studentService: StudentRequestService,
+    private readonly registrationPaymentService: RegistrationPaymentService,
+  ) {}
 
   @Post('submit')
   @UseInterceptors(FileInterceptor('studentImage', imageUploadOptions))
@@ -40,7 +44,11 @@ export class StudentRequestController {
     // If the authenticated user is a STUDENT, automatically associate their userId
     if (req.user && req.user.role === 'STUDENT') {
       dto.userId = req.user.sub;
-      dto.registrationPayment = undefined;
+      dto.registrationPayment =
+        await this.registrationPaymentService.getAmountForApplication(
+          dto.registrationPayment,
+          dto.registrationPaymentId,
+        );
       dto.registrationDate = undefined;
       dto.indexNo = undefined;
       dto.libraryNo = undefined;

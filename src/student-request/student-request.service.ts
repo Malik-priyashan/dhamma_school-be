@@ -8,10 +8,14 @@ import { StudentRequestStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateStudentRequestDto } from './dto/create-student-request.dto';
 import { normalizeFormTextFields } from '../common/text-normalizer';
+import { RegistrationPaymentService } from '../registration-payment/registration-payment.service';
 
 @Injectable()
 export class StudentRequestService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registrationPayments: RegistrationPaymentService,
+  ) {}
 
   async createRequest(data: CreateStudentRequestDto) {
     if (!data) {
@@ -166,7 +170,17 @@ export class StudentRequestService {
       orderBy: { createdAt: 'desc' },
     });
 
-    const data = results.map((r) => this.mapRequest(r));
+    const newestWithoutFee = results.find((request) => request.registrationPayment == null);
+    const feeHistory = newestWithoutFee
+      ? await this.registrationPayments.listPayments(newestWithoutFee.createdAt)
+      : [];
+    const data = results.map((request) => {
+      const mapped = this.mapRequest(request);
+      if (request.registrationPayment != null) return mapped;
+
+      const fee = feeHistory.find((payment) => payment.createdAt <= request.createdAt);
+      return { ...mapped, registrationPaymentAtSubmission: fee?.amount ?? null };
+    });
 
     return {
       data,
@@ -180,6 +194,7 @@ export class StudentRequestService {
   async acceptRequest(requestId: string, details: {
     gender?: 'BOY' | 'GIRL'; grade?: string; indexNo?: string; libraryNo?: string;
     house?: string; registrationDate?: string; studentActiveMonitor?: 'GIVEN' | 'NOT_GIVEN';
+    confirmedRegistrationPayment?: number;
   }) {
     if (!['BOY', 'GIRL'].includes(details?.gender || '')) {
       throw new BadRequestException('Select girl or boy before approval');
@@ -203,6 +218,17 @@ export class StudentRequestService {
       throw new ConflictException(
         `Student request is already ${request.status.toLowerCase()}`,
       );
+    }
+
+    let registrationPayment = request.registrationPayment;
+    if (registrationPayment == null && details.confirmedRegistrationPayment != null) {
+      const [feeAtSubmission] = await this.registrationPayments.listPayments(request.createdAt);
+      if (!feeAtSubmission || feeAtSubmission.amount !== details.confirmedRegistrationPayment) {
+        throw new ConflictException(
+          'The fee history changed. Refresh the request and confirm the fee again.',
+        );
+      }
+      registrationPayment = feeAtSubmission.amount;
     }
 
     const student = await this.prisma.$transaction(async (tx) => {
@@ -242,7 +268,7 @@ export class StudentRequestService {
           disabilityReason: request.disabilityReason,
           medicated: request.medicated,
 
-          registrationPayment: request.registrationPayment,
+          registrationPayment,
           registrationDate: details.registrationDate ? new Date(details.registrationDate) : request.registrationDate,
 
           indexNo: details.indexNo ?? request.indexNo,
@@ -270,7 +296,7 @@ export class StudentRequestService {
 
       await tx.studentRequest.update({
         where: { id: requestId },
-        data: { status: StudentRequestStatus.ACCEPTED, gender: details.gender },
+        data: { status: StudentRequestStatus.ACCEPTED, gender: details.gender, registrationPayment },
       });
 
       return createdStudent;
